@@ -8,6 +8,7 @@
 static SDL_AudioDeviceID g_dev = 0;
 static int               g_rate = 0;
 static int               g_ch   = 0;
+static Uint32            g_last_err_ms = 0;
 static pthread_mutex_t   g_mtx  = PTHREAD_MUTEX_INITIALIZER;
 
 static void decode_type_to_fmt(uint32_t dt, int *rate, int *ch) {
@@ -40,10 +41,18 @@ static void open_locked(int rate, int ch) {
         g_rate = rate;
         g_ch   = ch;
         SDL_PauseAudioDevice(g_dev, 0);
-        printf("[AUDIO] Opened SDL audio %d Hz %d ch\n", rate, ch);
+        printf("[AUDIO] Opened SDL audio (%s) %d Hz %d ch\n",
+               SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "?",
+               rate, ch);
         fflush(stdout);
     } else {
-        fprintf(stderr, "[AUDIO] SDL_OpenAudioDevice failed: %s\n", SDL_GetError());
+        Uint32 now = SDL_GetTicks();
+        if (g_last_err_ms == 0 || (now - g_last_err_ms) >= 3000u) {
+            g_last_err_ms = now;
+            fprintf(stderr, "[AUDIO] SDL_OpenAudioDevice failed (%s): %s\n",
+                    SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "?",
+                    SDL_GetError());
+        }
     }
 }
 
