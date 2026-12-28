@@ -1,0 +1,4 @@
+build/
+carplay_pc
+*.log
+*.o
