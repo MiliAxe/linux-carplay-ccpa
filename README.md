@@ -24,6 +24,27 @@ Built in ~1,200 lines of dependency-light C (`~44 KB` compiled binary) with **ze
 
 ---
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center">
+      <a href="docs/screenshot.png"><img src="docs/screenshot.png" alt="CarPlay Home Screen with custom OEM icon" width="100%" /></a><br />
+      <sub><b>CarPlay Home &amp; Custom OEM Icon</b></sub>
+    </td>
+    <td align="center">
+      <a href="docs/screenshot2.png"><img src="docs/screenshot2.png" alt="Spotify Now Playing over USB PipeWire audio" width="100%" /></a><br />
+      <sub><b>Now Playing (USB PipeWire Audio)</b></sub>
+    </td>
+    <td align="center">
+      <a href="docs/screenshot3.png"><img src="docs/screenshot3.png" alt="Google Maps Navigation in Night Mode" width="100%" /></a><br />
+      <sub><b>Google Maps Navigation (Night Mode)</b></sub>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## Features
 
 - **Direct `libusb-1.0` Bulk Transport**: Auto-discovers bulk `IN`/`OUT` endpoints, handles USB hotplug/reconnect cleanly, and logs actionable permission errors.
