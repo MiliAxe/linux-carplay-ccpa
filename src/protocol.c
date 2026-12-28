@@ -305,6 +305,28 @@ static int usb_stream_read(UsbStream *st, uint8_t *dst, uint32_t need) {
     return (got == need) ? 0 : -1;
 }
 
+static void print_payload_preview(const char *tag, uint32_t msg_type, const uint8_t *payload, uint32_t len) {
+    int printable = (len > 0);
+    for (uint32_t i = 0; i < len && i < 2048u; i++) {
+        uint8_t c = payload[i];
+        if (c == 0 && i + 1 == len) continue;
+        if (!(c == '\r' || c == '\n' || c == '\t' || (c >= 32 && c < 127))) {
+            printable = 0;
+            break;
+        }
+    }
+    if (printable) {
+        printf("[PROTO] %s (0x%02x, %uB): %.*s\n", tag, msg_type, len, (int)len, (const char *)payload);
+    } else {
+        uint32_t show = len < 64u ? len : 64u;
+        printf("[PROTO] %s (0x%02x, %uB) hex:", tag, msg_type, len);
+        for (uint32_t i = 0; i < show; i++) printf(" %02x", payload[i]);
+        if (len > show) printf(" ...");
+        printf("\n");
+    }
+    fflush(stdout);
+}
+
 static void handle_packet(uint32_t msg_type, const uint8_t *payload, uint32_t len) {
     switch (msg_type) {
     case 1u: /* Open ACK */
@@ -392,27 +414,62 @@ static void handle_packet(uint32_t msg_type, const uint8_t *payload, uint32_t le
         }
         break;
 
+    case 0x0Au:
+        print_payload_preview("BT_ADDR", msg_type, payload, len);
+        break;
+
+    case 0x0Cu:
+        print_payload_preview("BT_PIN", msg_type, payload, len);
+        break;
+
     case 0x0Du:
+        print_payload_preview("BT_NAME", msg_type, payload, len);
+        break;
+
+    case 0x0Eu:
+        print_payload_preview("WIFI_NAME", msg_type, payload, len);
+        break;
+
+    case 0x12u:
+        print_payload_preview("BT_PAIRED_LIST", msg_type, payload, len);
+        break;
+
+    case 0x14u:
+        print_payload_preview("MFG_INFO", msg_type, payload, len);
+        break;
+
+    case 0x19u:
+        print_payload_preview("BOX_INFO_JSON", msg_type, payload, len);
+        break;
+
+    case 0x29u:
+        print_payload_preview("GNSS_RX", msg_type, payload, len);
+        break;
+
+    case 0x2Au:
+        if (len >= 4u) {
+            uint32_t sub = 0;
+            memcpy(&sub, payload, 4);
+            char tag[32];
+            snprintf(tag, sizeof(tag), "MEDIA_META_%u", sub);
+            print_payload_preview(tag, msg_type, payload + 4, len - 4u);
+        } else {
+            print_payload_preview("MEDIA_META", msg_type, payload, len);
+        }
+        break;
+
     case 0xCCu: {
         uint32_t n = len < sizeof(g_proto.box_version) - 1u ? len : (uint32_t)(sizeof(g_proto.box_version) - 1u);
         memcpy(g_proto.box_version, payload, n);
         g_proto.box_version[n] = '\0';
-        printf("[PROTO] Box FW/Name: %s\n", g_proto.box_version);
+        printf("[PROTO] Box FW: %s\n", g_proto.box_version);
         fflush(stdout);
         break;
     }
 
     default:
         if (g_cfg.verbose) {
-            printf("[PROTO] RX msg_type=0x%02x (%u) len=%u", msg_type, msg_type, len);
-            if (len > 0 && len <= 128) {
-                printf(" data=");
-                for (uint32_t i = 0; i < (len < 32u ? len : 32u); i++) {
-                    printf("%02x ", payload[i]);
-                }
-            }
-            printf("\n");
-            fflush(stdout);
+            print_payload_preview("RX_OTHER", msg_type, payload, len);
         }
         break;
     }
