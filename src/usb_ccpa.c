@@ -72,17 +72,42 @@ int usb_ccpa_open(void) {
     if (!g_ctx && usb_ccpa_init() != 0) return 0;
     if (g_open && g_dev) return 1;
 
-    static const uint16_t pids[] = { CCPA_PID_1520, CCPA_PID_1521 };
+    static int warned_access = 0;
+    libusb_device **list = NULL;
+    ssize_t cnt = libusb_get_device_list(g_ctx, &list);
+    if (cnt < 0 || !list) return 0;
+
     libusb_device_handle *h = NULL;
     uint16_t matched_pid = 0;
+    int saw_device = 0;
 
-    for (size_t i = 0; i < sizeof(pids) / sizeof(pids[0]); i++) {
-        h = libusb_open_device_with_vid_pid(g_ctx, CCPA_VID, pids[i]);
-        if (h) {
-            matched_pid = pids[i];
-            break;
+    for (ssize_t i = 0; i < cnt; i++) {
+        struct libusb_device_descriptor desc;
+        if (libusb_get_device_descriptor(list[i], &desc) != 0) continue;
+        if (desc.idVendor == CCPA_VID &&
+            (desc.idProduct == CCPA_PID_1520 || desc.idProduct == CCPA_PID_1521)) {
+            saw_device = 1;
+            int rc = libusb_open(list[i], &h);
+            if (rc == 0 && h) {
+                matched_pid = desc.idProduct;
+                warned_access = 0;
+                break;
+            }
+            if (!warned_access) {
+                fprintf(stderr,
+                        "[USB] Found CCPA 0x%04x:0x%04x (bus %u dev %u) but open failed: %s\n"
+                        "[USB] Fix: install 99-carlinkit.rules (udev) or run with sudo.\n",
+                        desc.idVendor, desc.idProduct,
+                        libusb_get_bus_number(list[i]), libusb_get_device_address(list[i]),
+                        libusb_error_name(rc));
+                fflush(stderr);
+                warned_access = 1;
+            }
         }
     }
+    libusb_free_device_list(list, 1);
+
+    if (!saw_device) warned_access = 0;
     if (!h) return 0;
 
     libusb_device *dev = libusb_get_device(h);
